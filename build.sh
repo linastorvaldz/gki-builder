@@ -149,14 +149,17 @@ cd anykernel
 # Strip and copy system_dlkm modules
 NOT_FOUND=""
 mkdir -p _system_dlkm_modules
-while IFS= read -r i || [[ -n "$i" ]]; do
-  [[ -z "$i" || "$i" == \#* ]] && continue
-  MOD_PATH="$(find "$OUTDIR" -type f -name "$i" -print -quit)"
-  if [[ -n "$MOD_PATH" ]]; then
-    strip_kmod "$MOD_PATH" "$PWD/_system_dlkm_modules"
-  else
-    NOT_FOUND+="$i "
-  fi
+while IFS= read -r line || [[ -n "$line" ]]; do
+  [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+  read -r -a modules <<< "$line"
+  for i in "${modules[@]}"; do
+    MOD_PATH="$(find "$OUTDIR" -type f -name "$i" -print -quit)"
+    if [[ -n "$MOD_PATH" ]]; then
+      strip_kmod "$MOD_PATH" "$PWD/_system_dlkm_modules"
+    else
+      NOT_FOUND+="$i "
+    fi
+  done
 done < "$WORKDIR/system_dlkm_modules_list.txt"
 if [ -n "$NOT_FOUND" ]; then
   error "Not Found: $NOT_FOUND"
