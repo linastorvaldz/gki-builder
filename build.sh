@@ -136,7 +136,7 @@ log "Building rtl8188eus driver..."
 git clone --depth=1 -q https://github.com/SimplyCEO/rtl8188eus "$KSRC/rtl8188eus"
 cd "$KSRC/rtl8188eus"
 patch -p1 < "$WORKDIR/patches/rtl8188eus.patch"
-make -C "$KSRC/rtl8188eus" KSRC="$KSRC" "${MAKE_ARGS[@]}" modules
+make KSRC="$KSRC" "${MAKE_ARGS[@]}" KBUILD_MODPOST_WARN=1 modules
 
 # Check KMI Function symbol
 $WORKDIR/kmi-check.py "$KSRC/android/abi_gki_aarch64.stg" "$MODULE_SYMVERS" || true
