@@ -34,38 +34,6 @@ send_msg() {
     -d "text=$MESSAGE"
 }
 
-# KernelSU-related functions
-install_ksu() {
-  local REPO="$1"
-  local REF="$2"
-  local URL
-
-  if [[ -z "$REPO" ]] || [[ -z "$REF" ]]; then
-    echo "Usage: install_ksu <user/repo> <ref>"
-    exit 1
-  fi
-
-  URL="https://raw.githubusercontent.com/$REPO/$REF/kernel/setup.sh"
-  log "Installing KernelSU from $REPO | $REF"
-  curl -LSs "$URL" | bash -s "$REF"
-}
-
-# ksu_included() function
-# Type: bool
-ksu_included() {
-  # if variant is not VNL then
-  # kernelsu is included!
-  [[ $VARIANT != "VNL" ]]
-  return $?
-}
-
-# susfs_included() function
-# Type: bool
-susfs_included() {
-  [[ "$VARIANT" == "KSUS" ]]
-  return $?
-}
-
 # simplify_gh_url <github-repository-url>
 simplify_gh_url() {
   local URL="$1"
@@ -87,7 +55,7 @@ error() {
   err_txt=$(
     cat << EOF
 *Kernel CI*
-ERROR: $*
+$1
 EOF
   )
   echo -e "[ERROR] $*"
@@ -96,15 +64,12 @@ EOF
   exit 1
 }
 
-# apply pershoot susfs patch
-pershoot_susfs() {
-  local f=$(mktemp)
-  local repo="https://gitlab.com/pershoot/susfs4ksu"
-  local ret
+# strip_kmod() function from pzqqt
+strip_kmod() {
+	local module=$1
+	local output_dir=$2
+    local module_file_name=$(basename "$module")
 
-  curl -s "$repo/commit/$1".patch | sed 's|kernel_patches/||g' > $f
-  patch -p1 < $f
-  ret=$?
-  rm -f $f
-  return $ret
+	log "Striping $module_file_name ..."
+	llvm-strip -S "$module" -o ${output_dir}/${module_file_name}
 }
