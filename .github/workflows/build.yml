@@ -61,5 +61,5 @@ jobs:
 
       - name: Run Build Script
         run: |
-          chmod +x *.sh py/*.py
+          chmod +x *.sh *.py
           ./build.sh
