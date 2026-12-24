@@ -179,17 +179,15 @@ zip -r9 "$WORKDIR/$AK3_ZIP_NAME" ./*
 cd "$WORKDIR"
 
 # rtl8188eus
-mkdir -p rtl8188eus
-cd rtl8188eus
-rtl8188eus_zn="rtl8188eus-$BUILD_DATE"
+cd "$WORKDIR/module-template/rtl8188eu"
+rtl8188eus_zn="rtl8188eus-$BUILD_DATE.zip"
 strip_kmod "$KSRC/rtl8188eus/8188eu.ko" "$PWD"
-strip_kmod "$OUTDIR/net/wireless/cfg80211.ko" "$PWD"
-zip -r9 "$WORKDIR/$rtl8188eus_zn.zip" ./*
+zip -r9 "$WORKDIR/$rtl8188eus_zn" ./*
 
 cd "$WORKDIR"
 
 upload_file "$WORKDIR/$AK3_ZIP_NAME" "$text"
-upload_file "$WORKDIR/$rtl8188eus_zn.zip" "RTL8188EUS Driver"
+upload_file "$WORKDIR/$rtl8188eus_zn" "RTL8188EUS Driver (Module)"
 upload_file "$WORKDIR/build.log"
 
 exit 0
