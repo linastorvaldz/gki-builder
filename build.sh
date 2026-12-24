@@ -109,10 +109,13 @@ EOF
 if [[ -n "$CONFIG_TO_MERGE" ]]; then
   log "Merging configs..."
   for config in $CONFIG_TO_MERGE; do
-    if [ -f "$(dirname $DEFCONFIG_FILE)/$config)" ]; then
-      cat $(dirname $DEFCONFIG_FILE)/$config >> $DEFCONFIG_FILE
-    elif [ -f "$WORKDIR/configs/$config" ]; then
-      cat $WORKDIR/configs/$config >> $DEFCONFIG_FILE
+    DEFCONFIG_DIR="$(dirname "$DEFCONFIG_FILE")"
+    if [[ -f "$DEFCONFIG_DIR/$config" ]]; then
+      cat "$DEFCONFIG_DIR/$config" >> "$DEFCONFIG_FILE"
+    elif [[ -f "$WORKDIR/configs/$config" ]]; then
+      cat "$WORKDIR/configs/$config" >> "$DEFCONFIG_FILE"
+    else
+      error "Config fragment not found: $config"
     fi
   done
 fi
