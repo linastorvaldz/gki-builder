@@ -2,6 +2,7 @@
 # shellcheck disable=SC2164
 
 WORKDIR="$(pwd)"
+TODO="${TODO:-kernel}"
 
 KERNEL_NAME="larpezius"
 USER="linastorvaldz"
@@ -88,8 +89,9 @@ MAKE_ARGS=(
   ARCH=arm64
   CROSS_COMPILE=aarch64-linux-gnu-
   CROSS_COMPILE_COMPAT=arm-linux-gnueabi-
-  "-j$(nproc --all)"
+  KCFLAGS='-w'
   "O=$OUTDIR"
+  "-j$(nproc --all)"
 )
 KERNEL_IMAGE="$OUTDIR/arch/arm64/boot/Image"
 MODULE_SYMVERS="$OUTDIR/Module.symvers"
@@ -124,12 +126,14 @@ fi
 
 # Build the actual kernel
 log "Building kernel..."
-make "${MAKE_ARGS[@]}"
+make "${MAKE_ARGS[@]}" Image modules
 
 # rtl8188eus
 log "Building rtl8188eus driver..."
-git clone --depth=1 -q https://github.com/aircrack-ng/rtl8188eus
-make -C "$KSRC" M="$PWD" "${MAKE_ARGS[@]}" modules
+git clone --depth=1 -q https://github.com/SimplyCEO/rtl8188eus "$KSRC/rtl8188eus"
+cd "$KSRC/rtl8188eus"
+patch -p1 < "$WORKDIR/patches/rtl8188eus.patch"
+make -C "$KSRC/rtl8188eus" KSRC="$KSRC" "${MAKE_ARGS[@]}" modules
 
 # Check KMI Function symbol
 $WORKDIR/kmi-check.py "$KSRC/android/abi_gki_aarch64.stg" "$MODULE_SYMVERS" || true
@@ -145,14 +149,15 @@ cd anykernel
 # Strip and copy system_dlkm modules
 NOT_FOUND=""
 mkdir -p _system_dlkm_modules
-for i in $(cat $WORKDIR/system_dlkm_modules_list.txt); do
-  MOD_PATH="$(find "$OUTDIR" -type f -name "$i")"
-  if [ -n "$MODPATH" ]; then
+while IFS= read -r i || [[ -n "$i" ]]; do
+  [[ -z "$i" || "$i" == \#* ]] && continue
+  MOD_PATH="$(find "$OUTDIR" -type f -name "$i" -print -quit)"
+  if [[ -n "$MOD_PATH" ]]; then
     strip_kmod "$MOD_PATH" "$PWD/_system_dlkm_modules"
   else
     NOT_FOUND+="$i "
   fi
-done
+done < "$WORKDIR/system_dlkm_modules_list.txt"
 if [ -n "$NOT_FOUND" ]; then
   error "Not Found: $NOT_FOUND"
 fi
@@ -163,9 +168,9 @@ rm -f LICENSE README.md
 # Zip the anykernel
 log "Zipping anykernel..."
 cp "$KERNEL_IMAGE" .
-AK3_ZIP_NAME=${ZIP_NAME//KVER/$KERNEL_VERSION}
+AK3_ZIP_NAME=${AK3_ZIP_NAME//KVER/$KERNEL_VERSION}
 BUILD_DATE=$(date -d "$KBUILD_BUILD_TIMESTAMP" +"%s")
-AK3_ZIP_NAME=${ZIP_NAME//BUILD_DATE/$BUILD_DATE}
+AK3_ZIP_NAME=${AK3_ZIP_NAME//BUILD_DATE/$BUILD_DATE}
 zip -r9 "$WORKDIR/$AK3_ZIP_NAME" ./*
 
 cd "$WORKDIR"
@@ -174,14 +179,14 @@ cd "$WORKDIR"
 mkdir -p rtl8188eus
 cd rtl8188eus
 rtl8188eus_zn="rtl8188eus-$BUILD_DATE"
-strip_kmod "$KSRC/rtl8188eus/8188.ko" "$PWD"
-strip_kmod "$OUTDIR/net/wireless/cfg80211.ko" $PWD
-zip -r9 "$WORKDIR/$rtl8188eus_zn" ./*
+strip_kmod "$KSRC/rtl8188eus/8188eu.ko" "$PWD"
+strip_kmod "$OUTDIR/net/wireless/cfg80211.ko" "$PWD"
+zip -r9 "$WORKDIR/$rtl8188eus_zn.zip" ./*
 
 cd "$WORKDIR"
 
 upload_file "$WORKDIR/$AK3_ZIP_NAME" "$text"
-upload_file "$WORKDIR/$rtl8188eus_zn" "RTL8188EUS Driver"
+upload_file "$WORKDIR/$rtl8188eus_zn.zip" "RTL8188EUS Driver"
 upload_file "$WORKDIR/build.log"
 
 exit 0
