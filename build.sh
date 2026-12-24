@@ -14,7 +14,7 @@ KERNEL_DEFCONFIG="gki_defconfig"
 KERNEL_REPO="https://github.com/linastorvaldz/kernel_a15-6.6_larpezius"
 KERNEL_BRANCH="master"
 
-CONFIG_TO_MERGE=""
+CONFIG_TO_MERGE="larpezius.fragment"
 CLANG_URL="https://github.com/linastorvaldz/stuffs/releases/download/clang-r510928/clang-r510928.tar.gz"
 CLANG_BRANCH="" # if it's a github repo
 AK3_ZIP_NAME="$KERNEL_NAME-KVER-BUILD_DATE.zip"
@@ -109,7 +109,9 @@ EOF
 if [[ -n "$CONFIG_TO_MERGE" ]]; then
   log "Merging configs..."
   for config in $CONFIG_TO_MERGE; do
-    if [ -f "$WORKDIR/configs/$config" ]; then
+    if [ -f "$(dirname $DEFCONFIG_FILE)/$config)" ]; then
+      cat $(dirname $DEFCONFIG_FILE)/$config >> $DEFCONFIG_FILE
+    elif [ -f "$WORKDIR/configs/$config" ]; then
       cat $WORKDIR/configs/$config >> $DEFCONFIG_FILE
     fi
   done
