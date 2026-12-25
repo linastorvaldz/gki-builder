@@ -5,6 +5,10 @@
 # ==============
 
 # Telegram functions
+telegram_enabled() {
+  [[ -n "${TG_BOT_TOKEN:-}" && -n "${TG_CHAT_ID:-}" ]]
+}
+
 # upload_file
 upload_file() {
   local FILE="$1"
@@ -59,8 +63,10 @@ $1
 EOF
   )
   echo -e "[ERROR] $*"
-  send_msg "$err_txt"
-  upload_file "$WORKDIR/build.log"
+  if telegram_enabled; then
+    send_msg "$err_txt"
+    upload_file "$WORKDIR/build.log"
+  fi
   exit 1
 }
 

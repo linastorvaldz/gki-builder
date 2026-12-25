@@ -16,6 +16,7 @@ packaging the results with AnyKernel3.
   individual token.
 - `patches/rtl8188eus.patch` applies the local change to the external driver.
 - `kmi-check.py` checks module symbols against the kernel ABI data.
+- `.github/workflows` github workflows configuration, the owner always uses it to run the script.
 
 ## Build paths and modules
 

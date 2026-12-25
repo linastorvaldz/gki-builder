@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2164
 
-WORKDIR="$(pwd)"
+WORKDIR="${WORKDIR:-$(pwd)}"
 TODO="${TODO:-kernel}"
 
 KERNEL_NAME="larpezius"
@@ -21,6 +21,8 @@ AK3_ZIP_NAME="$KERNEL_NAME-KVER-BUILD_DATE.zip"
 OUTDIR="$WORKDIR/out"
 KSRC="$WORKDIR/ksrc"
 PATCHES="$WORKDIR/patches"
+USE_CCACHE="${USE_CCACHE:-0}"
+CCACHE_DIR="${CCACHE_DIR:-$WORKDIR/.ccache}"
 
 # Handle error
 exec > >(tee "$WORKDIR/build.log") 2>&1
@@ -29,8 +31,8 @@ trap 'error "Failed at line $LINENO [$BASH_COMMAND]"' ERR
 # Import functions
 source "$WORKDIR/functions.sh"
 
-# Set timezone
-sudo timedatectl set-timezone "$TIMEZONE" || export TZ="$TIMEZONE"
+# Set timezone for this process without changing the host system.
+export TZ="${TZ:-$TIMEZONE}"
 
 # Clone kernel source
 log "Cloning kernel source from $(simplify_gh_url "$KERNEL_REPO")"
@@ -94,6 +96,15 @@ MAKE_ARGS=(
   "O=$OUTDIR"
   "-j$(nproc --all)"
 )
+if [[ "$USE_CCACHE" == "1" ]]; then
+  command -v ccache >/dev/null 2>&1 || error "USE_CCACHE=1 but ccache is not installed"
+  mkdir -p "$CCACHE_DIR"
+  export CCACHE_DIR
+  MAKE_ARGS+=("CC=ccache clang")
+  log "Using ccache (cache directory: $CCACHE_DIR)"
+elif [[ "$USE_CCACHE" != "0" ]]; then
+  error "USE_CCACHE must be 0 or 1"
+fi
 KERNEL_IMAGE="$OUTDIR/arch/arm64/boot/Image"
 MODULE_SYMVERS="$OUTDIR/Module.symvers"
 
@@ -125,8 +136,12 @@ make "${MAKE_ARGS[@]}" "$KERNEL_DEFCONFIG"
 
 # Upload defconfig if we are doing defconfig
 if [[ $TODO == "defconfig" ]]; then
-  log "Uploading defconfig..."
-  send_msg "$(curl -s sendit.sh -T "$OUTDIR/.config")"
+  if telegram_enabled; then
+    log "Uploading defconfig..."
+    send_msg "$(curl -s sendit.sh -T "$OUTDIR/.config")"
+  else
+    log "Telegram credentials unavailable; defconfig is at $OUTDIR/.config"
+  fi
   exit 0
 fi
 
@@ -140,6 +155,11 @@ git clone --depth=1 -q https://github.com/SimplyCEO/rtl8188eus "$KSRC/rtl8188eus
 cd "$KSRC/rtl8188eus"
 patch -p1 < "$WORKDIR/patches/rtl8188eus.patch"
 make KSRC="$KSRC" "${MAKE_ARGS[@]}" KBUILD_MODPOST_WARN=1 modules
+
+if [[ "$USE_CCACHE" == "1" ]]; then
+  log "ccache statistics:"
+  ccache --show-stats
+fi
 
 # Check KMI Function symbol
 $WORKDIR/kmi-check.py "$KSRC/android/abi_gki_aarch64.stg" "$MODULE_SYMVERS" || true
@@ -191,8 +211,12 @@ zip -r9 "$WORKDIR/$rtl8188eus_zn" ./*
 
 cd "$WORKDIR"
 
-upload_file "$WORKDIR/$AK3_ZIP_NAME" "$text"
-upload_file "$WORKDIR/$rtl8188eus_zn" "RTL8188EUS Driver (Module)"
-upload_file "$WORKDIR/build.log"
+if telegram_enabled; then
+  upload_file "$WORKDIR/$AK3_ZIP_NAME" "$text"
+  upload_file "$WORKDIR/$rtl8188eus_zn" "RTL8188EUS Driver (Module)"
+  upload_file "$WORKDIR/build.log"
+else
+  log "Telegram credentials unavailable; artifacts are in $WORKDIR"
+fi
 
 exit 0
