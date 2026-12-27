@@ -162,7 +162,7 @@ if [[ "$USE_CCACHE" == "1" ]]; then
 fi
 
 # Check KMI Function symbol
-$WORKDIR/kmi-check.py "$KSRC/android/abi_gki_aarch64.stg" "$MODULE_SYMVERS" || true
+$WORKDIR/kmi-check.py "$KSRC/android/abi_gki_aarch64.stg" "$MODULE_SYMVERS"
 
 cd "$WORKDIR"
 
