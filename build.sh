@@ -112,29 +112,35 @@ MODULE_SYMVERS="$OUTDIR/Module.symvers"
 
 text=$(
   cat << EOF
-Kernel version: \`${KERNEL_VERSION}\`
-Build Date: \`${KBUILD_BUILD_TIMESTAMP}\`
-Compiler: \`${COMPILER_STRING}\`
+*${KERNEL_NAME} Kernel Build*
+📦 *Kernel version:* \`${KERNEL_VERSION}\`
+🕒 *Build time:* \`${KBUILD_BUILD_TIMESTAMP}\`
+🛠 *Compiler:* \`${COMPILER_STRING}\`
 EOF
 )
 
-# Merge config
+log "Generating .config..."
+make "${MAKE_ARGS[@]}" "$KERNEL_DEFCONFIG"
+
+# Merge config fragments into the generated configuration.
 if [[ -n "$CONFIG_TO_MERGE" ]]; then
   log "Merging configs..."
+  CONFIG_FRAGMENTS=()
+  DEFCONFIG_DIR="$(dirname "$DEFCONFIG_FILE")"
   for config in $CONFIG_TO_MERGE; do
-    DEFCONFIG_DIR="$(dirname "$DEFCONFIG_FILE")"
     if [[ -f "$DEFCONFIG_DIR/$config" ]]; then
-      cat "$DEFCONFIG_DIR/$config" >> "$DEFCONFIG_FILE"
+      CONFIG_FRAGMENTS+=("$DEFCONFIG_DIR/$config")
     elif [[ -f "$WORKDIR/configs/$config" ]]; then
-      cat "$WORKDIR/configs/$config" >> "$DEFCONFIG_FILE"
+      CONFIG_FRAGMENTS+=("$WORKDIR/configs/$config")
     else
       error "Config fragment not found: $config"
     fi
   done
-fi
 
-log "Generating .config..."
-make "${MAKE_ARGS[@]}" "$KERNEL_DEFCONFIG"
+  "$KSRC/scripts/kconfig/merge_config.sh" -m -O "$OUTDIR" \
+    "$OUTDIR/.config" "${CONFIG_FRAGMENTS[@]}"
+  make "${MAKE_ARGS[@]}" olddefconfig
+fi
 
 # Upload defconfig if we are doing defconfig
 if [[ $TODO == "defconfig" ]]; then
@@ -174,10 +180,10 @@ git clone -q --depth=1 $ANYKERNEL_REPO -b $ANYKERNEL_BRANCH anykernel
 
 KERNEL_COMMIT=$(git -C "$KSRC" log -1 --format='%h %s' 2>/dev/null || echo "unknown")
 ANYKERNEL_COMMIT=$(git -C "$WORKDIR/anykernel" log -1 --format='%h %s' 2>/dev/null || echo "unknown")
-text+=$'\n\nLast commits:\n'
-text+="Builder: \`${BUILDER_COMMIT}\`"$'\n'
-text+="Kernel source: \`${KERNEL_COMMIT}\`"$'\n'
-text+="AnyKernel: \`${ANYKERNEL_COMMIT}\`"
+text+=$'\n\n*Build commits*\n'
+text+=$'• Builder:\n```\n'"${BUILDER_COMMIT}"$'\n```\n'
+text+=$'• Kernel source:\n```\n'"${KERNEL_COMMIT}"$'\n```\n'
+text+=$'• AnyKernel:\n```\n'"${ANYKERNEL_COMMIT}"$'\n```'
 
 cd anykernel
 
