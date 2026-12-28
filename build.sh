@@ -31,6 +31,8 @@ trap 'error "Failed at line $LINENO [$BASH_COMMAND]"' ERR
 # Import functions
 source "$WORKDIR/functions.sh"
 
+BUILDER_COMMIT=$(git -C "$WORKDIR" log -1 --format='%h %s' 2>/dev/null || echo "unknown")
+
 # Set timezone for this process without changing the host system.
 export TZ="${TZ:-$TIMEZONE}"
 
@@ -169,6 +171,13 @@ cd "$WORKDIR"
 # Clone AnyKernel
 log "Cloning anykernel from $(simplify_gh_url "$ANYKERNEL_REPO")"
 git clone -q --depth=1 $ANYKERNEL_REPO -b $ANYKERNEL_BRANCH anykernel
+
+KERNEL_COMMIT=$(git -C "$KSRC" log -1 --format='%h %s' 2>/dev/null || echo "unknown")
+ANYKERNEL_COMMIT=$(git -C "$WORKDIR/anykernel" log -1 --format='%h %s' 2>/dev/null || echo "unknown")
+text+=$'\n\nLast commits:\n'
+text+="Builder: \`${BUILDER_COMMIT}\`"$'\n'
+text+="Kernel source: \`${KERNEL_COMMIT}\`"$'\n'
+text+="AnyKernel: \`${ANYKERNEL_COMMIT}\`"
 
 cd anykernel
 
